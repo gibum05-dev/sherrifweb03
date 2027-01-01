@@ -1,0 +1,325 @@
+      <div class="summary-sticky">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🧾 실시간 계산 결과</div>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-box">
+              <label>피의자(대표/최초자)</label>
+              <input type="text" id="suspectName" placeholder="닉네임/고유번호" oninput="recalculate()" />
+            </div>
+            <div class="opt-box">
+              <label>전체 참여 인원 (명)</label>
+              <input type="number" id="memberCount" value="1" min="1" oninput="recalculate()" />
+            </div>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-box">
+              <label>일반 범죄 가중치(배율)</label>
+              <input type="number" id="multiplier" value="1.0" step="0.1" min="0.1" oninput="recalculate()" />
+            </div>
+            <div class="opt-box">
+              <label>분당 보석금 단가 (원)</label>
+              <input type="number" id="bailRate" value="10000000" step="1000000" min="0" oninput="recalculate()" />
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <span>✅ 전 인원 보석 허용 (공무원 제한 해제)</span>
+            <input type="checkbox" id="allowBailAll" checked onchange="recalculate()" />
+          </label>
+          <label class="toggle-row">
+            <span>🪪 면허 취소 상태 (무면허 운전 벌금 2배)</span>
+            <input type="checkbox" id="isLicenseRevoked" onchange="recalculate()" />
+          </label>
+          <label class="toggle-row">
+            <span>🚨 ATM 현실털이 5분 내 수배 전환 (벌금 2억)</span>
+            <input type="checkbox" id="isAtmWanted" onchange="recalculate()" />
+          </label>
+          <label class="toggle-row">
+            <span>🏢 즉흥 기업지원 운전자 포함 4명 (+2억)</span>
+            <input type="checkbox" id="isCorpGang" onchange="recalculate()" />
+          </label>
+
+          <div class="result-box">
+            <div class="res-row">
+              <span class="res-label">도로교통법 선택 건수</span>
+              <span class="res-val" id="trafficCountText">0건</span>
+            </div>
+            <div class="res-row">
+              <span class="res-label">대표 / 최초자 벌금</span>
+              <span class="res-val highlight" id="repFineRes">0원</span>
+            </div>
+            <div class="res-row">
+              <span class="res-label">일반 참여자 1인 벌금</span>
+              <span class="res-val" id="partFineRes">0원</span>
+            </div>
+            <div class="res-row">
+              <span class="res-label">전체 인원 총 벌금 합계</span>
+              <span class="res-val purple" id="totalAllFineRes">0원</span>
+            </div>
+            <div class="res-row">
+              <span class="res-label">대표 / 최초자 실구금</span>
+              <span class="res-val" id="repJailRes">0분</span>
+            </div>
+            <div class="res-row">
+              <span class="res-label">일반 참여자 실구금</span>
+              <span class="res-val" id="partJailRes">0분</span>
+            </div>
+            <div class="res-row">
+              <span class="res-label">보석 가능 구금 / 상태</span>
+              <span class="res-val green" id="bailRes">0분 (전원 가능)</span>
+            </div>
+            <div class="res-row">
+              <span class="res-label">대표 / 최초자 측정 보석금</span>
+              <span class="res-val green" id="repBailMoneyRes">0원</span>
+            </div>
+            <div class="res-row">
+              <span class="res-label">일반 참여자 1인 보석금</span>
+              <span class="res-val green" id="partBailMoneyRes">0원</span>
+            </div>
+            <div class="res-row">
+              <span class="res-label">총 벌점</span>
+              <span class="res-val" id="pointsRes">0점</span>
+            </div>
+          </div>
+
+          <div class="alert-box" id="alertBox"></div>
+          <div class="selected-list" id="selectedList">
+            <span style="color:var(--muted);">좌측에서 위반 항목을 클릭해 선택하세요.</span>
+          </div>
+        </div>
+      </div>
+  <script>
+    const RP_DATA = [
+      { id: 'rp_house', name: '빈집', repFine: 100000000, partFine: 0, jail: 10, bail: '전원 보석 가능', seize: '-', note: '대표자 1명 총 벌금 납부 / 참여자 전원 구금 (중복 벌금 X)' },
+      { id: 'rp_atm', name: 'ATM', repFine: 350000000, partFine: 0, jail: 10, bail: '전원 보석 가능', seize: '-', note: '대표자 1명 총 벌금 납부 / 참여자 전원 구금 (중복 벌금 X)' },
+      { id: 'rp_store', name: '편의점', repFine: 350000000, partFine: 0, jail: 10, bail: '전원 보석 가능', seize: '-', note: '대표자 1명 총 벌금 납부 / 참여자 전원 구금 (중복 벌금 X)' },
+      { id: 'rp_bank', name: '북부은행', repFine: 1200000000, partFine: 0, jail: 30, bail: '전원 보석 가능', seize: '-', note: '대표자 1명 총 벌금 납부 / 참여자 전원 구금 (중복 벌금 X)' },
+      { id: 'rp_chicken', name: '닭공장', repFine: 800000000, partFine: 0, jail: 20, bail: '전원 보석 가능', seize: '-', note: '대표자 1명 총 벌금 납부 / 참여자 전원 구금 (중복 벌금 X)' },
+      { id: 'rp_atm_real', name: 'ATM 현실털이', repFine: 150000000, partFine: 0, jail: 10, bail: '전원 보석 가능', seize: '무기 압수', note: '5분 내 수배 전환 시 검은돈 폐기 / 2억+무기압수' },
+      { id: 'rp_village', name: '마을 털이', repFine: 1000000000, partFine: 0, jail: 30, bail: '전원 보석 가능', seize: '-', note: '대표자 1명 총 벌금 납부 / 참여자 전원 구금 (중복 벌금 X)' },
+      { id: 'rp_escape', name: '도주', repFine: 300000000, partFine: 300000000, jail: 20, bail: '전원 보석 가능', seize: '-', note: '참여자 1인당 3억+20분 / 최초도주자는 이전 위반 법률 함께 처벌' },
+      { id: 'rp_impromptu', name: '즉흥', repFine: 300000000, partFine: 300000000, jail: 30, bail: '전원 보석 가능', seize: '착용 무기+불법물품', note: '참여자 1인당 3억+30분, 전원 압수 / 기업지원 운전자 포함 4명 시 범죄단체조직죄 +2억' },
+      { id: 'rp_wanted', name: '수배', repFine: 400000000, partFine: 400000000, jail: 30, bail: '전원 보석 가능', seize: '무기·불법물품 가능', note: '참여자 1인당 4억+30분 / 최초 수배자는 수배 이전 범죄 함께 처벌' },
+      { id: 'rp_warrant', name: '영장', repFine: 400000000, partFine: 400000000, jail: 30, bail: '전원 보석 가능', seize: '착용 무기+불법물품', note: '참여자 1인당 4억+30분, 착용 무기 및 불법 물품 압수' }
+    ];
+
+    const CRIME_DATA = [
+      { id: 'c1', cat: '도로교통법', name: '속도위반(일반)', fine: 10000000, jail: 0, pts: 0, note: '일반 기준: 120km/h' },
+      { id: 'c2', cat: '도로교통법', name: '속도위반(고속)', fine: 20000000, jail: 0, pts: 5, note: '고속 기준: 220km/h' },
+      { id: 'c3', cat: '도로교통법', name: '신호위반', fine: 30000000, jail: 0, pts: 5, note: '' },
+      { id: 'c4', cat: '도로교통법', name: '소음공해', fine: 20000000, jail: 0, pts: 0, note: '' },
+      { id: 'c5', cat: '도로교통법', name: '불법주정차', fine: 20000000, jail: 0, pts: 0, note: '' },
+      { id: 'c6', cat: '도로교통법', name: '불법유턴', fine: 20000000, jail: 0, pts: 10, note: '' },
+      { id: 'c7', cat: '도로교통법', name: '역주행/차선위반', fine: 20000000, jail: 0, pts: 10, note: '' },
+      { id: 'c8', cat: '도로교통법', name: '인도주행 및 침범', fine: 20000000, jail: 0, pts: 10, note: '' },
+      { id: 'c9', cat: '도로교통법', name: '공공기물 파손', fine: 20000000, jail: 0, pts: 0, note: '' },
+      { id: 'c10', cat: '도로교통법', name: '스턴트', fine: 20000000, jail: 0, pts: 20, note: '' },
+      { id: 'c11', cat: '도로교통법', name: '차량 파손', fine: 50000000, jail: 0, pts: 0, note: '' },
+      { id: 'c12', cat: '도로교통법', name: '뺑소니', fine: 100000000, jail: 20, pts: 20, note: '합의 시 처벌 불가' },
+      { id: 'c13', cat: '도로교통법', name: '난폭운전', fine: 60000000, jail: 20, pts: 30, note: '도로교통법 3개 위반' },
+      { id: 'c14', cat: '도로교통법', name: '폭주', fine: 50000000, jail: 10, pts: 30, note: '일반 과속과 구분, 450km/h 이상 주행' },
+      { id: 'c15', cat: '도로교통법', name: '항공기 저공비행', fine: 400000000, jail: 30, pts: 0, note: '메이즈 타워 기준보다 낮게 주행 시' },
+      { id: 'c16', cat: '도로교통법', name: '무면허 운전', fine: 500000000, jail: 20, pts: 0, note: '정지/미취득 기준 (취소 상태일 경우 벌금 x2배)' },
+      { id: 'c17', cat: '도로교통법', name: '무허가 항공비행', fine: 200000000, jail: 30, pts: 0, note: '' },
+      { id: 'c18', cat: '형법', name: '명예훼손', fine: 30000000, jail: 10, pts: 0, note: '' },
+      { id: 'c19', cat: '형법', name: '폭행', fine: 70000000, jail: 10, pts: 0, note: '' },
+      { id: 'c20', cat: '형법', name: '불법 물건 소지', fine: 80000000, jail: 20, pts: 0, note: '' },
+      { id: 'c21', cat: '형법', name: '불법 무기 소지 및 발포', fine: 150000000, jail: 20, pts: 0, note: '' },
+      { id: 'c22', cat: '형법', name: '불법 무기·물품 언급', fine: 100000000, jail: 20, pts: 0, note: '채팅 포함, 은어를 사용하지 않은 경우' },
+      { id: 'c23', cat: '형법', name: '증거 인멸', fine: 200000000, jail: 20, pts: 0, note: '' },
+      { id: 'c24', cat: '형법', name: '차량 절도', fine: 100000000, jail: 30, pts: 0, note: '' },
+      { id: 'c25', cat: '형법', name: '시민 살인', fine: 300000000, jail: 30, pts: 0, note: '' },
+      { id: 'c26', cat: '형법', name: '방조/공범죄', fine: 0, jail: 0, pts: 0, note: '구금 사항 범죄자와 동일 / 불법 물건·무기 개별 처벌' },
+      { id: 'c27', cat: '공무', name: '공무원 차량 절도 시도', fine: 100000000, jail: 0, pts: 15, note: '' },
+      { id: 'c28', cat: '공무', name: '공무원 명예훼손', fine: 200000000, jail: 20, pts: 0, note: '' },
+      { id: 'c29', cat: '공무', name: '공무원 차량 파손', fine: 150000000, jail: 20, pts: 0, note: '' },
+      { id: 'c30', cat: '공무', name: '공무원 사칭', fine: 100000000, jail: 10, pts: 0, note: '' },
+      { id: 'c31', cat: '공무', name: '공무집행방해', fine: 150000000, jail: 30, pts: 0, note: '허위 신고 혹은 경관 지시 불이행 포함' },
+      { id: 'c32', cat: '공무', name: '국유지/사유지 침입', fine: 200000000, jail: 20, pts: 0, note: '' },
+      { id: 'c33', cat: '공무', name: '공무원 폭행', fine: 300000000, jail: 20, pts: 0, note: '' },
+      { id: 'c34', cat: '공무', name: '공무원 살인', fine: 400000000, jail: 30, pts: 0, note: '' },
+      { id: 'c35', cat: '공무', name: '공무원 차량 절도', fine: 250000000, jail: 20, pts: 0, note: '도난 5분 경과 시 비공무원 탑승자 무통보 사살 허가 (악용 시 폐알)' }
+    ];
+
+    const selectedIds = new Set();
+    let activeCategory = '전체';
+    let lastReportText = '';
+
+    function fmt(num) { return Math.floor(num).toLocaleString('ko-KR'); }
+
+    function toggleItem(id) {
+      if (selectedIds.has(id)) selectedIds.delete(id);
+      else selectedIds.add(id);
+      recalculate();
+    }
+
+    function setCategory(cat) {
+      activeCategory = cat;
+      document.querySelectorAll('#filterTabs .tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.cat === cat);
+      });
+      renderCrimes();
+    }
+
+    function renderRP() {
+      const grid = document.getElementById('rpGrid');
+      const isAtmWanted = document.getElementById('isAtmWanted').checked;
+      grid.innerHTML = RP_DATA.map(item => {
+        const isSelected = selectedIds.has(item.id);
+        const repVal = (item.id === 'rp_atm_real' && isAtmWanted) ? 200000000 : item.repFine;
+        const partText = item.partFine > 0 ? `참여자 ${fmt(item.partFine)}원` : '중복벌금 X';
+        return `<div class="crime-item rp-item ${isSelected ? 'selected' : ''}" onclick="toggleItem('${item.id}')">` +
+          `<div class="item-top"><span class="item-name">${item.name}</span><span class="item-cat cat-스토리RP">${item.bail}</span></div>` +
+          `<div class="item-stats">대표 ${fmt(repVal)}원 · ${partText} · 구금 ${item.jail}분</div>` +
+          `<div class="item-note">${item.seize !== '-' ? '[압수: ' + item.seize + '] ' : ''}${item.note}</div>` +
+          `</div>`;
+      }).join('');
+    }
+
+    function renderCrimes() {
+      const grid = document.getElementById('crimeGrid');
+      const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+      const isRevoked = document.getElementById('isLicenseRevoked').checked;
+      const filtered = CRIME_DATA.filter(c => {
+        const catMatch = activeCategory === '전체' || c.cat === activeCategory;
+        const kwMatch = !keyword || c.name.toLowerCase().includes(keyword) || c.note.toLowerCase().includes(keyword);
+        return catMatch && kwMatch;
+      });
+      grid.innerHTML = filtered.map(item => {
+        const isSelected = selectedIds.has(item.id);
+        const fineVal = (item.name === '무면허 운전' && isRevoked) ? item.fine * 2 : item.fine;
+        const subParts = [`${fmt(fineVal)}원`];
+        if (item.jail > 0) subParts.push(`구금 ${item.jail}분`);
+        if (item.pts > 0) subParts.push(`벌점 ${item.pts}점`);
+        return `<div class="crime-item ${isSelected ? 'selected' : ''}" onclick="toggleItem('${item.id}')">` +
+          `<div class="item-top"><span class="item-name">${item.name}</span><span class="item-cat cat-${item.cat}">${item.cat}</span></div>` +
+          `<div class="item-stats">${subParts.join(' · ')}</div>` +
+          (item.note ? `<div class="item-note">${item.note}</div>` : '') +
+          `</div>`;
+      }).join('');
+    }
+    function recalculate() {
+      renderRP();
+      renderCrimes();
+
+      const suspect = document.getElementById('suspectName').value.trim() || '미기재';
+      const members = Math.max(1, parseInt(document.getElementById('memberCount').value) || 1);
+      const mult = Math.max(0.1, parseFloat(document.getElementById('multiplier').value) || 1.0);
+      const bailRate = Math.max(0, parseInt(document.getElementById('bailRate').value) || 0);
+      const allowBailAll = document.getElementById('allowBailAll').checked;
+      const isRevoked = document.getElementById('isLicenseRevoked').checked;
+      const isAtmWanted = document.getElementById('isAtmWanted').checked;
+      const isCorpGang = document.getElementById('isCorpGang').checked;
+
+      let repFine = 0, partFine = 0, repJail = 0, partJail = 0, points = 0, trafficCount = 0;
+      const selectedNames = [];
+      const seizeNotes = [];
+
+      RP_DATA.forEach(item => {
+        if (!selectedIds.has(item.id)) return;
+        let currentRepFine = (item.id === 'rp_atm_real' && isAtmWanted) ? 200000000 : item.repFine;
+        repFine += currentRepFine;
+        partFine += item.partFine;
+        repJail += item.jail;
+        partJail += item.jail;
+        selectedNames.push(`[스토리RP] ${item.name}`);
+        if (item.seize && item.seize !== '-') seizeNotes.push(`${item.name}(${item.seize})`);
+      });
+
+      if (isCorpGang && selectedIds.has('rp_impromptu')) {
+        repFine += 200000000;
+        partFine += 200000000;
+      }
+
+      CRIME_DATA.forEach(item => {
+        if (!selectedIds.has(item.id)) return;
+        let currentFine = (item.name === '무면허 운전' && isRevoked) ? item.fine * 2 : item.fine;
+        currentFine = Math.floor(currentFine * mult);
+        repFine += currentFine;
+        repJail += item.jail;
+        points += item.pts;
+        if (item.cat === '도로교통법') trafficCount++;
+        selectedNames.push(`[${item.cat}] ${item.name}`);
+      });
+
+      const actualPartFine = members > 1 ? partFine : 0;
+      const actualPartJail = members > 1 ? partJail : 0;
+      const totalAllFine = repFine + (actualPartFine * (members - 1));
+
+      const repBailTime = allowBailAll ? repJail : 0;
+      const partBailTime = allowBailAll ? actualPartJail : 0;
+      const repBailMoney = repBailTime * bailRate;
+      const partBailMoney = partBailTime * bailRate;
+
+      document.getElementById('trafficCountText').textContent = `${trafficCount}건`;
+      document.getElementById('repFineRes').textContent = `${fmt(repFine)}원`;
+      document.getElementById('partFineRes').textContent = `${fmt(actualPartFine)}원`;
+      document.getElementById('totalAllFineRes').textContent = `${fmt(totalAllFine)}원`;
+      document.getElementById('repJailRes').textContent = `${repJail}분`;
+      document.getElementById('partJailRes').textContent = `${actualPartJail}분`;
+      document.getElementById('bailRes').textContent = allowBailAll
+        ? (members > 1 ? `대표 ${repBailTime}분 / 참여 ${partBailTime}분 (전원 가능)` : `${repBailTime}분 (전원 보석 가능)`)
+        : `0분 (보석 미적용)`;
+      document.getElementById('repBailMoneyRes').textContent = `${fmt(repBailMoney)}원`;
+      document.getElementById('partBailMoneyRes').textContent = `${fmt(partBailMoney)}원`;
+      document.getElementById('pointsRes').textContent = `${points}점`;
+
+      const alertBox = document.getElementById('alertBox');
+      const alerts = [];
+      if (trafficCount >= 3 && !selectedIds.has('c13')) alerts.push('⚠️ 도로교통법 3건 이상 선택됨: [난폭운전] 적용 여부를 확인하세요.');
+      if (points >= 40) alerts.push(`⚠️ 누적 벌점 ${points}점: 면허 정지/취소 기준을 확인하세요.`);
+      if (seizeNotes.length > 0) alerts.push(`🔒 압수 대상: ${seizeNotes.join(', ')}`);
+
+      alertBox.style.display = alerts.length > 0 ? 'block' : 'none';
+      alertBox.innerHTML = alerts.join('<br>');
+
+      const listEl = document.getElementById('selectedList');
+      listEl.innerHTML = selectedNames.length === 0
+        ? '<span style="color:var(--muted);">좌측에서 위반 항목을 클릭해 선택하세요.</span>'
+        : '<ul>' + selectedNames.map(n => `<li>${n}</li>`).join('') + '</ul>';
+
+      lastReportText = [
+        `📋 **[경찰 양형 및 벌금 정산서]**`,
+        `• 피의자(대표): ${suspect} (총 ${members}명)`,
+        `• 적용 죄목: ${selectedNames.length > 0 ? selectedNames.join(', ') : '없음'}`,
+        `• 대표자 벌금 / 구금: ${fmt(repFine)}원 / ${repJail}분`,
+        members > 1 ? `• 참여자(1인) 벌금 / 구금: ${fmt(actualPartFine)}원 / ${actualPartJail}분` : null,
+        `• 총 벌금 합계: ${fmt(totalAllFine)}원`,
+        `• 보석 가능 여부: ${allowBailAll ? '전 인원 보석 가능' : '보석 불가'}`,
+        allowBailAll ? `• 측정 보석금 (분당 ${fmt(bailRate)}원): 대표 ${fmt(repBailMoney)}원` + (members > 1 ? ` / 참여자 1인 ${fmt(partBailMoney)}원` : '') : null,
+        `• 누적 벌점: ${points}점`,
+        seizeNotes.length > 0 ? `• 압수 품목: ${seizeNotes.join(', ')}` : null
+      ].filter(Boolean).join('\n');
+    }
+
+    function resetAll() {
+      selectedIds.clear();
+      document.getElementById('suspectName').value = '';
+      document.getElementById('memberCount').value = 1;
+      document.getElementById('multiplier').value = '1.0';
+      document.getElementById('allowBailAll').checked = true;
+      document.getElementById('isLicenseRevoked').checked = false;
+      document.getElementById('isAtmWanted').checked = false;
+      document.getElementById('isCorpGang').checked = false;
+      document.getElementById('searchInput').value = '';
+      setCategory('전체');
+      recalculate();
+    }
+
+    function copyReport() {
+      if (!lastReportText) recalculate();
+      navigator.clipboard.writeText(lastReportText).then(() => {
+        const toast = document.getElementById('toast');
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2000);
+      });
+    }
+
+    recalculate();
+  </script>
+</body>
+</html>
